@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "splent_feature_mail"
-version = "1.4.3"
+version = "1.4.4"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "LGPL-3.0-or-later"
@@ -37,7 +37,7 @@ archetype = "service"
 
 [tool.splent.contract.provides]
 routes     = []
-blueprints = []
+blueprints = ["mail_bp"]
 models     = []
 commands   = ["hello"]
 hooks      = []
@@ -45,6 +45,9 @@ services   = ["MailService"]
 signals    = []
 translations = []
 docker     = []
+
+[tool.splent.contract.provides.commands_help]
+hello = { usage = "", help = "Example command \u2014 replace with your own." }
 
 [tool.splent.contract.requires]
 features = []
@@ -57,7 +60,7 @@ services  = ["MailService"]
 templates = []
 models    = []
 hooks     = []
-routes    = false
+routes    = true
 
 # ── Configuration ─────────────────────────────────────────────────────────
 # Where mail goes. The defaults point at the mailhog container a dev product
