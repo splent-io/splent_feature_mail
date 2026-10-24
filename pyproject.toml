@@ -11,7 +11,10 @@ license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 
 dependencies = [
-
+    # The outbox sends through the framework's task runner, which came in
+    # 1.21.0, and the MAIL_* settings are typed at the start by the schema
+    # below, which a framework older than 1.22.0 ignores.
+    "splent_framework>=1.22.0",
 ]
 
 [tool.setuptools]
@@ -26,19 +29,20 @@ exclude = ["*.tests", "*.tests.*"]
 cli_version = "1.11.0"
 
 # ── Feature Contract (auto-generated) ────────────────────────────────────────
-# Do not edit manually — re-run `splent feature:contract --write` to refresh.
-# Preserved across refreshes: description, category, tags, env,
-# requires.features_manual (dependencies invisible to static analysis)
+# Run `splent feature:contract --write` to refresh it from the source.
+# A refresh keeps description, category, tags, env,
+# requires.features_manual (dependencies invisible to static analysis),
+# requires.features_optional (what the scan infers is added to it)
 # and provides.routes_manual (routes built from configuration at
 # registration time, which have no literal path to find in source).
 [tool.splent.contract]
 description = "Transactional email delivery via SMTP (MailService for other features)"
-archetype = "service"
+archetype = "full"
 
 [tool.splent.contract.provides]
 routes     = []
 blueprints = ["mail_bp"]
-models     = []
+models     = ["MailOutbox"]
 commands   = ["hello"]
 hooks      = []
 services   = ["MailService"]
@@ -52,13 +56,13 @@ hello = { usage = "", help = "Example command \u2014 replace with your own." }
 [tool.splent.contract.requires]
 features = []
 features_optional = ["settings"]
-env_vars = ["MAIL_FROM", "MAIL_HOST", "MAIL_PASSWORD", "MAIL_PORT", "MAIL_USERNAME", "MAIL_USE_TLS"]
+env_vars = ["MAIL_FROM", "MAIL_HOST", "MAIL_OUTBOX_KEEP_DAYS", "MAIL_PASSWORD", "MAIL_PORT", "MAIL_TIMEOUT", "MAIL_TLS_VERIFY", "MAIL_USERNAME", "MAIL_USE_SSL", "MAIL_USE_TLS"]
 signals  = []
 
 [tool.splent.contract.extensible]
 services  = ["MailService"]
 templates = []
-models    = []
+models    = ["MailOutbox"]
 hooks     = []
 routes    = true
 
@@ -66,13 +70,53 @@ routes    = true
 # Where mail goes. The defaults point at the mailhog container a dev product
 # runs, so nothing leaves the machine until a product says otherwise.
 [tool.splent.config]
+# The SMTP server. In development splent_feature_mailhog points it at its
+# container.
 MAIL_HOST = "localhost"
+# 587 with MAIL_USE_TLS, 465 with MAIL_USE_SSL, 25 or 1025 with neither.
 MAIL_PORT = 1025
-MAIL_USE_TLS = "0"
+# STARTTLS on a plain connection, the submission port 587. The server's
+# certificate and name are checked.
+MAIL_USE_TLS = false
+# TLS from the first byte, port 465, the certificate checked as well. Not
+# together with MAIL_USE_TLS: the start refuses both.
+MAIL_USE_SSL = false
+# Whether either TLS checks the server's certificate and name. false is only
+# accepted in development with MailHog; anywhere else the start refuses it.
+MAIL_TLS_VERIFY = true
+# The account the app signs in to the server with. Empty sends without
+# signing in. In production the start refuses a login with neither TLS nor
+# SSL, since the password would cross the network in clear.
 MAIL_USERNAME = ""
 # A credential, so the default is empty. The real value belongs in the
 # product's .env, which is not committed.
 MAIL_PASSWORD = ""
 # The address a recipient sees and may reply to. A product that sends real
-# mail sets this to one that exists.
+# mail sets this to one that exists. The admin panel's Sender setting, when
+# filled in, is used instead.
 MAIL_FROM = "no-reply@localhost"
+# Seconds each exchange with the server may take: connecting, the TLS
+# handshake, the login, the message.
+MAIL_TIMEOUT = 10
+# Days a mail that was sent, or given up on, stays in the outbox before
+# splent feature:mail purge deletes it. The ones still on their way stay.
+MAIL_OUTBOX_KEEP_DAYS = 30
+
+# ── Parameters ────────────────────────────────────────────────────────────
+# The type and limits of each key above, which product:validate checks a
+# product's value against and the framework (1.22.0 and later) resolves at
+# boot: default < product < environment, a value of the wrong type or out of
+# range stopping the start instead of falling back to the default. Then
+# transport.check_settings refuses the combinations no product means. All
+# are the deployment's to decide, in its .env.
+[tool.splent.config_schema]
+MAIL_HOST = { type = "str", bind = "deploy", help = "The SMTP server mail goes through." }
+MAIL_PORT = { type = "int", min = 1, max = 65535, bind = "deploy", help = "Its port: 587 with STARTTLS, 465 with TLS from the start." }
+MAIL_USE_TLS = { type = "bool", bind = "deploy", help = "STARTTLS on a plain connection, with the server's certificate checked." }
+MAIL_USE_SSL = { type = "bool", bind = "deploy", help = "TLS from the first byte, with the server's certificate checked. Not with MAIL_USE_TLS." }
+MAIL_TLS_VERIFY = { type = "bool", bind = "deploy", help = "Whether the server's certificate and name are checked. Off only in development with MailHog." }
+MAIL_USERNAME = { type = "str", bind = "deploy", help = "The account the app signs in to the server with. Empty sends without signing in." }
+MAIL_PASSWORD = { type = "secret", help = "The password of MAIL_USERNAME on the server." }
+MAIL_FROM = { type = "str", pattern = ".+@.+", bind = "deploy", help = "The address a recipient sees and may reply to." }
+MAIL_TIMEOUT = { type = "int", min = 1, max = 300, bind = "deploy", help = "Seconds each exchange with the server may take." }
+MAIL_OUTBOX_KEEP_DAYS = { type = "int", min = 1, bind = "deploy", help = "Days a mail sent or given up on stays in the outbox." }
