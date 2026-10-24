@@ -40,18 +40,20 @@ description = "Transactional email delivery via SMTP (MailService for other feat
 archetype = "full"
 
 [tool.splent.contract.provides]
-routes     = []
+routes     = ["/admin/mail", "/admin/mail/<int:mail_id>/discard", "/admin/mail/<int:mail_id>/retry"]
 blueprints = ["mail_bp"]
 models     = ["MailOutbox"]
-commands   = ["hello"]
+commands   = ["purge", "retry", "test"]
 hooks      = []
 services   = ["MailService"]
 signals    = []
-translations = []
+translations = ["es"]
 docker     = []
 
 [tool.splent.contract.provides.commands_help]
-hello = { usage = "", help = "Example command \u2014 replace with your own." }
+purge = { usage = "", help = "Delete the mails sent or given up on long ago." }
+retry = { usage = "[OPTIONS]", help = "Send the mails still waiting whose retries were lost." }
+test = { usage = "EMAIL", help = "Send a test mail to EMAIL now, and say what the server answered." }
 
 [tool.splent.contract.requires]
 features = []
@@ -61,7 +63,7 @@ signals  = []
 
 [tool.splent.contract.extensible]
 services  = ["MailService"]
-templates = []
+templates = ["mail/admin/outbox.html"]
 models    = ["MailOutbox"]
 hooks     = []
 routes    = true

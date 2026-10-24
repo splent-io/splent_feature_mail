@@ -1,3 +1,4 @@
+from flask_babel import lazy_gettext as _l
 from splent_framework.blueprints.base_blueprint import create_blueprint
 from splent_framework.services.service_locator import register_service
 
@@ -33,6 +34,42 @@ def init_feature(app):
         ],
         icon="mail",
     )
+    _register_menu()
+
+
+def _register_menu():
+    """The outbox's screen, in the Administration section.
+
+    No roles: the entry takes the ones role_required asks for on the page,
+    so only administrators see it. Its badge counts the mails that failed,
+    asked only for an account that sees the entry.
+    """
+    from splent_framework.nav.menu_registry import register_menu_item
+
+    register_menu_item(
+        "mail_outbox",
+        _l("Mail"),
+        endpoint="mail.admin_outbox",
+        icon="mail",
+        section="admin",
+        order=90,
+        badge=_failed_badge,
+        match="mail.admin_",
+    )
+
+
+def _failed_badge():
+    """How many mails failed, or nothing when the outbox cannot say (a
+    database the migration has not reached)."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from splent_io.splent_feature_mail.models import FAILED
+    from splent_io.splent_feature_mail.outbox import counts
+
+    try:
+        return counts()[FAILED] or None
+    except SQLAlchemyError:
+        return None
 
 
 def inject_context_vars(app):

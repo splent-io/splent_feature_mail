@@ -1,0 +1,141 @@
+# Translations template for PROJECT.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the PROJECT project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PROJECT VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-10-24 06:25+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: src/splent_io/splent_feature_mail/__init__.py:51
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:3
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:9
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:61
+msgid "Mail"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/routes.py:70
+msgid "The request could not be verified. Try again."
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/routes.py:86
+#, python-format
+msgid "The mail to %(to)s is on its way again."
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/routes.py:92
+msgid ""
+"This mail carried a link, which is not kept, so it cannot be sent again. "
+"Whoever waited for it asks for a new one."
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/routes.py:98
+msgid "This mail is not one that failed any more."
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/routes.py:111
+#, python-format
+msgid "The mail to %(to)s was discarded."
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/routes.py:113
+msgid "This mail is on its way, so it was not discarded."
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:3
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:8
+msgid "Admin"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:19
+msgid "Created"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:20
+msgid "To"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:21
+msgid "Subject"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:22
+msgid "Attempts"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:23
+msgid "Last error"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:24
+msgid "Actions"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:33
+msgid ""
+"Its links were not kept, so it cannot be sent again. Whoever waited for "
+"it asks for a new link."
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:33
+msgid "Carried a link"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:42
+msgid "Send again"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:47
+msgid "Discard"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:63
+msgid ""
+"Every mail the site sends goes through the outbox. Here are the ones that"
+" failed and the ones waiting for another attempt."
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:64
+#, python-format
+msgid "%(sent)s sent, %(waiting)s on their way, %(failed)s failed."
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:77
+msgid "Failed"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:79
+msgid ""
+"Nothing more is tried for these. Send one again once the reason is fixed "
+"(the server, MAIL_* in the deployment), or discard it."
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:82
+msgid "No mail has failed."
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:85
+msgid "Waiting for another attempt"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:87
+#, python-format
+msgid ""
+"Tried and not sent yet. Each one is tried up to %(attempts)s times, over "
+"about half an hour."
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:90
+msgid "No mail is waiting for another attempt."
+msgstr ""
+
