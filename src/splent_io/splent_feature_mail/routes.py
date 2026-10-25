@@ -1,5 +1,6 @@
 """The outbox's screen, for administrators: the mails that failed, the ones
-waiting for another attempt, and a way to send a failed one again.
+waiting for another attempt, the batches held, and a way to send a failed
+one again.
 
 A mail kept without its links (it carried a token) cannot be sent again
 from here: the screen says so, and whoever waited for it asks for a new
@@ -58,6 +59,7 @@ def admin_outbox():
         failed=failed,
         waiting=waiting,
         counts=outbox.counts(),
+        held=outbox.held(),
         max_attempts=outbox.MAX_ATTEMPTS,
         action_form=OutboxActionForm(),
         panel_url=_panel_url(),

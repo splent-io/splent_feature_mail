@@ -1,4 +1,5 @@
-"""mail0001_outbox against the test database, down and up again."""
+"""mail0001_outbox and mail0002_held against the test database, down and
+up again."""
 
 import importlib.util
 from pathlib import Path
@@ -22,13 +23,14 @@ def _load(filename):
 
 
 MIGRATION = _load("mail0001_outbox.py")
+HELD = _load("mail0002_held.py")
 
 
-def _run(step):
+def _run(step, migration=MIGRATION):
     db.session.remove()
     with db.engine.connect() as connection:
         with Operations.context(MigrationContext.configure(connection)):
-            getattr(MIGRATION, step)()
+            getattr(migration, step)()
         connection.commit()
 
 
@@ -42,6 +44,7 @@ def test_the_outbox_comes_and_goes(test_app):
     with test_app.app_context():
         _reset_db()
         try:
+            _run("downgrade", HELD)
             _run("downgrade")
             assert "mail_outbox" not in _tables()
 
@@ -67,5 +70,49 @@ def test_the_outbox_comes_and_goes(test_app):
 
             _run("downgrade")
             assert "mail_outbox" not in _tables()
+        finally:
+            _reset_db()
+
+
+def _columns():
+    return {c["name"] for c in sa.inspect(db.engine).get_columns("mail_outbox")}
+
+
+def test_a_held_mail_is_failed_by_the_downgrade(test_app):
+    """mail 1.5.0 knows no held mail and would keep it for ever unsent: the
+    downgrade fails it, saying which batch it waited with, so an
+    administrator sends it again or discards it."""
+    assert HELD.down_revision == MIGRATION.revision
+    with test_app.app_context():
+        _reset_db()
+        try:
+            _run("downgrade", HELD)
+            assert "hold_tag" not in _columns()
+
+            _run("upgrade", HELD)
+            assert "hold_tag" in _columns()
+            with db.engine.begin() as connection:
+                for state, tag in (("held", "rb2"), ("queued", None)):
+                    connection.execute(
+                        sa.text(
+                            "INSERT INTO mail_outbox (recipients, sender, subject, "
+                            "body_text, state, hold_tag, created_at) VALUES "
+                            "('a@x.org', 'hub@x.org', 'Hi', 'Hello', :state, :tag, "
+                            "NOW())"
+                        ),
+                        {"state": state, "tag": tag},
+                    )
+
+            _run("downgrade", HELD)
+            with db.engine.connect() as connection:
+                rows = connection.execute(
+                    sa.text("SELECT state, last_error FROM mail_outbox ORDER BY id")
+                ).all()
+            assert "hold_tag" not in _columns()
+            assert rows[0][0] == "failed" and "Held under rb2" in rows[0][1]
+            assert tuple(rows[1]) == ("queued", None)
+
+            _run("upgrade", HELD)
+            assert "hold_tag" in _columns()
         finally:
             _reset_db()

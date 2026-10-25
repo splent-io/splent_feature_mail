@@ -43,7 +43,7 @@ archetype = "full"
 routes     = ["/admin/mail", "/admin/mail/<int:mail_id>/discard", "/admin/mail/<int:mail_id>/retry"]
 blueprints = ["mail_bp"]
 models     = ["MailOutbox"]
-commands   = ["purge", "retry", "test"]
+commands   = ["purge", "release", "retry", "test"]
 hooks      = []
 services   = ["MailService"]
 signals    = []
@@ -52,6 +52,7 @@ docker     = []
 
 [tool.splent.contract.provides.commands_help]
 purge = { usage = "", help = "Delete the mails sent or given up on long ago." }
+release = { usage = "[OPTIONS]", help = "Send the mails held under a tag." }
 retry = { usage = "[OPTIONS]", help = "Send the mails still waiting whose retries were lost." }
 test = { usage = "EMAIL", help = "Send a test mail to EMAIL now, and say what the server answered." }
 

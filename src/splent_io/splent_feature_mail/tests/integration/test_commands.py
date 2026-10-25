@@ -1,9 +1,10 @@
-"""feature:mail test, retry and purge.
+"""feature:mail test, retry, purge and release.
 
 There was no way to tell whether a product's mail settings worked short of
 asking for a reset link and waiting (G06-039). test sends one mail now and
 says what the server answered; retry is the schedule that sends what lost
-its retries; purge keeps the outbox from growing for ever.
+its retries; purge keeps the outbox from growing for ever; release sends a
+batch of held mails once whoever held them says they can go.
 """
 
 import smtplib
@@ -17,6 +18,7 @@ from splent_io.splent_feature_mail import outbox
 from splent_io.splent_feature_mail import commands
 from splent_io.splent_feature_mail.models import (
     FAILED,
+    HELD,
     QUEUED,
     SENT,
     MailOutbox,
@@ -130,3 +132,57 @@ def test_purge_keeps_the_days_the_product_says(mail, mail_app, monkeypatch):
     assert result.exit_code == 0, result.output
     assert "Removed 1 mail(s) older than 3 days." in result.output
     assert [row.id for row in _rows()] == [kept]
+
+
+def _held(tag, to="ada@example.org"):
+    message = outbox.Message("hub@example.org", (to,), "Moved", "We moved.")
+    return outbox.record(message, retryable=True, hold=tag)
+
+
+def test_release_without_a_tag_lists_the_batches(mail):
+    _held("rb2")
+    _held("rb2", "bob@example.org")
+    _held("later")
+
+    result = CliRunner().invoke(commands.release, [])
+
+    assert result.exit_code == 0, result.output
+    assert "later: 1 mail(s) held" in result.output
+    assert "rb2: 2 mail(s) held" in result.output
+    assert {row.state for row in _rows()} == {HELD}
+    assert mail.sent == []
+
+
+def test_release_sends_its_batch_now(mail):
+    one, two = _held("rb2"), _held("rb2", "bob@example.org")
+    other = _held("later")
+    mail.refusals = [smtplib.SMTPDataError(451, b"later")]
+
+    result = CliRunner().invoke(commands.release, ["--tag", "rb2"])
+
+    assert result.exit_code == 0, result.output
+    assert (
+        "Released 2 mail(s) held under rb2: 1 sent, 1 waiting for another "
+        "attempt, 0 failed." in result.output
+    )
+    states = {row.id: (row.state, row.attempts) for row in _rows()}
+    # The first was refused for now, and waits for the sweep as any other.
+    assert states == {one: (QUEUED, 1), two: (SENT, 1), other: (HELD, 0)}
+
+
+def test_release_dry_run_sends_nothing(mail):
+    _held("rb2")
+
+    result = CliRunner().invoke(commands.release, ["--tag", "rb2", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert "1 mail(s) held under rb2 would be sent." in result.output
+    assert _rows()[0].state == HELD
+
+
+def test_release_of_nothing_held_and_of_a_bad_tag(mail):
+    assert "No mail is held." in CliRunner().invoke(commands.release, []).output
+    result = CliRunner().invoke(commands.release, ["--tag", "rb2"])
+    assert result.exit_code == 0
+    assert "No mail is held under rb2." in result.output
+    assert CliRunner().invoke(commands.release, ["--tag", "rb 2"]).exit_code == 2

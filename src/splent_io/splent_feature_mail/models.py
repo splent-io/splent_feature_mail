@@ -11,6 +11,10 @@ by the process that holds it whole, and never again from here, because
 sending it again would mean keeping the token. Whoever waits for such a
 link asks for a new one (a reset form, a confirmation page), which mints a
 new token. See services.MailService.send.
+
+A mail may also be held: kept whole and not sent until its batch, the tag
+it was held under, is released (``splent feature:mail release --tag
+<tag>``). Nothing sends a held mail before that, the sweep included.
 """
 
 from datetime import datetime, timezone
@@ -29,8 +33,14 @@ SENT = "sent"
 #: Nothing more will be tried: its attempts ran out, the server refused it
 #: for good, or it carried a link and its one attempt failed.
 FAILED = "failed"
+#: Kept, and not sent until the batch it was held under (hold_tag) is
+#: released: then it is queued as any other.
+HELD = "held"
 
-STATES = (QUEUED, SENDING, SENT, FAILED)
+STATES = (HELD, QUEUED, SENDING, SENT, FAILED)
+
+#: The longest tag a batch of held mails is named by.
+HOLD_TAG_LENGTH = 64
 
 # A body is text the size of a page, and an HTML one with its styles can
 # pass the 64 KB of a MariaDB TEXT.
@@ -52,7 +62,8 @@ class MailOutbox(db.Model):
     body was withheld when the sender called it secret. ``attempts`` counts
     the tries of the current round, which an administrator's "Send again"
     starts anew, and ``last_error`` is the last one's reason, without a
-    traceback.
+    traceback. ``hold_tag`` names the batch a held mail waits with, and
+    stays once it is released, saying which batch it came in.
     """
 
     __tablename__ = "mail_outbox"
@@ -78,6 +89,7 @@ class MailOutbox(db.Model):
     )
     attempts = db.Column(db.Integer, nullable=False, default=0, server_default="0")
     last_error = db.Column(db.String(500), nullable=True)
+    hold_tag = db.Column(db.String(HOLD_TAG_LENGTH), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     last_attempt_at = db.Column(db.DateTime, nullable=True)
     sent_at = db.Column(db.DateTime, nullable=True)

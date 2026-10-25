@@ -18,9 +18,13 @@ How many attempts and how far apart (MAX_ATTEMPTS, BACKOFF) is the task's
 retries live in the web process in thread mode, so a restart loses them;
 the sweep (``splent feature:mail retry``, on a schedule) sends what has
 waited longer than SWEEP_AFTER.
+
+A held mail is none of the sweep's: it waits, whole, until ``release``
+queues its batch, the rows held under one tag.
 """
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import timedelta
 from email.message import EmailMessage
@@ -34,6 +38,8 @@ from splent_framework.tasks.runs import describe
 from splent_io.splent_feature_mail import transport
 from splent_io.splent_feature_mail.models import (
     FAILED,
+    HELD,
+    HOLD_TAG_LENGTH,
     QUEUED,
     SENDING,
     SENT,
@@ -57,7 +63,21 @@ STUCK_AFTER = timedelta(minutes=10)
 SKIPPED = "skipped"  # not queued: sent, failed or being sent meanwhile
 RETRY = "retry"  # failed, and another attempt may follow
 
+#: What a batch of held mails may be called: letters, digits, ".", "_" and
+#: "-", so it is typed on a command line as it was written.
+HOLD_TAG = re.compile(rf"[A-Za-z0-9._-]{{1,{HOLD_TAG_LENGTH}}}")
+
 _TABLE = MailOutbox.__table__
+
+
+def check_tag(tag: str) -> str:
+    """``tag`` if it can name a batch of held mails; ValueError otherwise."""
+    if not isinstance(tag, str) or not HOLD_TAG.fullmatch(tag):
+        raise ValueError(
+            "A batch of held mails is named by 1 to "
+            f"{HOLD_TAG_LENGTH} letters, digits, '.', '_' or '-'."
+        )
+    return tag
 
 
 @dataclass(frozen=True)
@@ -102,10 +122,11 @@ def _message_of(row) -> Message:
     )
 
 
-def record(stored: Message, *, retryable: bool) -> int | None:
-    """Write ``stored`` to the outbox, queued, and return its id. None when
-    the outbox cannot be written (a database the migration has not reached
-    yet), which the caller answers by sending at once, as before."""
+def record(stored: Message, *, retryable: bool, hold: str | None = None) -> int | None:
+    """Write ``stored`` to the outbox, queued, or held under the tag
+    ``hold``, and return its id. None when the outbox cannot be written (a
+    database the migration has not reached yet), which the caller answers
+    by sending at once, as before, unless it was to be held."""
     try:
         with db.engine.begin() as connection:
             result = connection.execute(
@@ -117,7 +138,8 @@ def record(stored: Message, *, retryable: bool) -> int | None:
                     body_text=stored.text,
                     body_html=stored.html,
                     retryable=retryable,
-                    state=QUEUED,
+                    state=QUEUED if hold is None else HELD,
+                    hold_tag=hold,
                     attempts=0,
                     created_at=utcnow(),
                 )
@@ -230,6 +252,40 @@ def due(now=None) -> list[int]:
     return [row.id for row in rows]
 
 
+def held() -> dict[str, int]:
+    """How many mails each batch still holds, by tag."""
+    with db.engine.connect() as connection:
+        rows = connection.execute(
+            select(_TABLE.c.hold_tag, func.count())
+            .where(_TABLE.c.state == HELD)
+            .group_by(_TABLE.c.hold_tag)
+            .order_by(_TABLE.c.hold_tag)
+        ).all()
+    return {tag: number for tag, number in rows}
+
+
+def release(tag: str) -> list[int]:
+    """Queue every mail held under ``tag``, oldest first, and return their
+    ids. Each is a mail like any other from then on: tried, retried and
+    swept. A mail released twice is queued once: the second finds it held
+    no more."""
+    with db.engine.begin() as connection:
+        rows = connection.execute(
+            select(_TABLE.c.id)
+            .where(_TABLE.c.state == HELD, _TABLE.c.hold_tag == tag)
+            .order_by(_TABLE.c.created_at, _TABLE.c.id)
+            .with_for_update()
+        ).all()
+        ids = [row.id for row in rows]
+        if ids:
+            connection.execute(
+                update(_TABLE)
+                .where(_TABLE.c.id.in_(ids), _TABLE.c.state == HELD)
+                .values(state=QUEUED, attempts=0)
+            )
+    return ids
+
+
 def requeue(mail_id: int) -> bool:
     """A new round for a failed mail that can be sent again: queued, with
     its attempts counted from nothing. False for any other."""
@@ -291,6 +347,6 @@ def counts() -> dict[str, int]:
         rows = connection.execute(
             select(_TABLE.c.state, func.count()).group_by(_TABLE.c.state)
         ).all()
-    found = {state: 0 for state in (QUEUED, SENDING, SENT, FAILED)}
+    found = {state: 0 for state in (HELD, QUEUED, SENDING, SENT, FAILED)}
     found.update({state: number for state, number in rows})
     return found

@@ -112,6 +112,24 @@ once.
 A database the migration has not reached yet has no outbox: `send` then
 sends at once, as before, and logs it.
 
+### Held mails
+
+A mail can wait until whoever sent it says it can go: `send(..., hold="rb2")`
+keeps it whole in the outbox, `held` under the tag `rb2`, and nothing sends
+it, the sweep included, until `splent feature:mail release --tag rb2`
+queues its batch. A migration holds this way the notices a rollback would
+make false, until it can no longer be rolled back. A held mail is sent from
+its row, so only one whose links carry no secret can wait (`sensitive=False`
+for harmless links); `send` refuses any other, and a tag that is not 1 to
+64 letters, digits, `.`, `_` or `-`, with `ValueError`. Without the outbox a
+mail to hold is not sent at all: `send` answers False. A process that
+writes the outbox directly holds a mail with `state = 'held'` and its
+`hold_tag`, `retryable` true. Released, a mail is a mail like any other,
+tried, retried and swept, and keeps its tag, which says what batch it came
+in. Held mails came in 1.6.0 (`mail0002_held`); the downgrade fails every
+mail still held, saying the batch it waited with, so an administrator sees
+it and sends it again or discards it.
+
 ## For administrators
 
 `/admin/mail`, in the Administration section of the menu (`mail_outbox`,
@@ -119,7 +137,8 @@ order 90, with the number of failed mails as its badge), shows the mails
 that failed and the ones waiting for another attempt, with the reason. A
 failed retryable mail can be sent again, which starts a new round of
 attempts in the background, or discarded. One that carried a link is marked
-so and has no "Send again".
+so and has no "Send again". The batches held are listed with how many mails
+each holds and the command that releases it.
 
 ## Commands
 
@@ -128,7 +147,14 @@ splent feature:mail test someone@example.org   # one mail now, and the server's 
 splent feature:mail retry                      # what lost its retries
 splent feature:mail retry --failed             # ...and a new round for the failed
 splent feature:mail purge                      # what is older than MAIL_OUTBOX_KEEP_DAYS
+splent feature:mail release                    # the batches held, and how many each holds
+splent feature:mail release --tag rb2          # send the mails held under rb2 now
+splent feature:mail release --tag rb2 --dry-run
 ```
+
+`release --tag` queues every mail held under the tag and tries each once, in
+the command, whatever `TASKS_MODE` says; one that fails waits for the sweep,
+as any other. `--dry-run` says how many it would send.
 
 `test` prints where mail goes and how (never the password), sends a mail
 with a text and an HTML part through the outbox, tried once in the command,

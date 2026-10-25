@@ -62,6 +62,7 @@
     <p class="text-muted mb-0">
         {{ _('Every mail the site sends goes through the outbox. Here are the ones that failed and the ones waiting for another attempt.') }}
         {{ _('%(sent)s sent, %(waiting)s on their way, %(failed)s failed.', sent=counts['sent'], waiting=counts['queued'] + counts['sending'], failed=counts['failed']) }}
+        {% if counts['held'] %}{{ _('%(held)s held.', held=counts['held']) }}{% endif %}
     </p>
 </div>
 
@@ -80,6 +81,31 @@
     {{ mail_rows(failed, True) }}
 {% else %}
     <div class="alert alert-light border">{{ _('No mail has failed.') }}</div>
+{% endif %}
+
+{% if held %}
+<h2 class="h5 mt-4">{{ _('Held') }}</h2>
+<p class="text-muted small">{{ _('Kept, and not sent until their batch is released, from the command line, with the command each one shows.') }}</p>
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead class="table-dark">
+            <tr>
+                <th>{{ _('Batch') }}</th>
+                <th>{{ _('Mails') }}</th>
+                <th>{{ _('To release it') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for tag, number in held.items() %}
+            <tr>
+                <td><code>{{ tag }}</code></td>
+                <td>{{ number }}</td>
+                <td><code>splent feature:mail release --tag {{ tag }}</code></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
 {% endif %}
 
 <h2 class="h5 mt-4">{{ _('Waiting for another attempt') }}</h2>

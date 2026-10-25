@@ -17,6 +17,7 @@ from splent_framework.db import db
 from splent_io.splent_feature_mail import outbox
 from splent_io.splent_feature_mail.models import (
     FAILED,
+    HELD,
     QUEUED,
     SENDING,
     SENT,
@@ -330,4 +331,87 @@ def test_the_counts_by_state(mail):
     _queued(state=FAILED)
     _queued(state=SENT)
 
-    assert outbox.counts() == {QUEUED: 0, SENDING: 0, SENT: 1, FAILED: 2}
+    assert outbox.counts() == {HELD: 0, QUEUED: 0, SENDING: 0, SENT: 1, FAILED: 2}
+
+
+# ── Held until their batch is released ───────────────────────────────────────
+
+
+def test_a_held_mail_is_kept_whole_and_not_sent(mail):
+    assert MailService().send("ada@example.org", "Moved", NOTICE, hold="rb2") is True
+
+    row = _only()
+    assert (row.state, row.hold_tag, row.attempts) == (HELD, "rb2", 0)
+    assert (row.body_text, row.retryable) == (NOTICE, True)
+    assert mail.sent == []
+
+
+def test_nothing_sends_a_held_mail_before_its_release(mail):
+    """Not the sweep, however long it waited, nor an attempt."""
+    MailService().send("ada@example.org", "Moved", NOTICE, hold="rb2")
+    long_ago = utcnow() - timedelta(days=30)
+    mail_id = _only().id
+    with db.engine.begin() as connection:
+        connection.execute(
+            MailOutbox.__table__.update()
+            .where(MailOutbox.__table__.c.id == mail_id)
+            .values(created_at=long_ago)
+        )
+
+    assert outbox.due() == []
+    assert outbox.attempt(mail_id) == outbox.SKIPPED
+    assert outbox.requeue(mail_id) is False
+    assert outbox.discard(mail_id) is False
+    assert outbox.purge(1) == 0
+    assert _only().state == HELD and mail.sent == []
+
+
+def test_a_release_queues_its_batch_and_no_other(mail):
+    first = MailService().send("ada@example.org", "One", NOTICE, hold="rb2")
+    MailService().send("bob@example.org", "Two", NOTICE, hold="rb2")
+    MailService().send("eve@example.org", "Three", NOTICE, hold="later")
+    assert first is True
+    assert outbox.held() == {"later": 1, "rb2": 2}
+
+    released = outbox.release("rb2")
+
+    states = {row.recipients: (row.state, row.hold_tag) for row in _rows()}
+    assert len(released) == 2
+    assert states == {
+        "ada@example.org": (QUEUED, "rb2"),
+        "bob@example.org": (QUEUED, "rb2"),
+        "eve@example.org": (HELD, "later"),
+    }
+    # A second release finds nothing held under it.
+    assert outbox.release("rb2") == []
+    assert outbox.held() == {"later": 1}
+
+
+def test_a_mail_with_a_secret_link_cannot_be_held(mail):
+    """A held mail is sent from the outbox, which never keeps a token."""
+    with pytest.raises(ValueError, match="sensitive=False"):
+        MailService().send("ada@example.org", "Reset", WITH_LINK, hold="rb2")
+    with pytest.raises(ValueError):
+        MailService().send(
+            "ada@example.org", "Reset", NOTICE, hold="rb2", sensitive=True
+        )
+    assert _rows() == []
+    # Harmless links, said so, can wait.
+    MailService().send("ada@example.org", "See", WITH_LINK, hold="rb2", sensitive=False)
+    assert _only().state == HELD
+
+
+@pytest.mark.parametrize("tag", ["", "rb 2", "rb2;", "x" * 65, "ñ"])
+def test_a_batch_is_named_by_a_plain_tag(mail, tag):
+    with pytest.raises(ValueError, match="letters, digits"):
+        MailService().send("ada@example.org", "Moved", NOTICE, hold=tag)
+    assert _rows() == []
+
+
+def test_a_mail_to_hold_without_the_outbox_is_not_sent(mail, monkeypatch):
+    """Sending it at once, as a mail does without the table, would not
+    hold it."""
+    monkeypatch.setattr(outbox, "record", lambda *args, **kwargs: None)
+
+    assert MailService().send("ada@example.org", "Moved", NOTICE, hold="rb2") is False
+    assert mail.sent == []

@@ -95,6 +95,19 @@ def test_it_lists_what_failed_and_what_waits(boss, mail_app):
     assert "Carried a link" in page
 
 
+def test_it_lists_the_batches_held(boss, mail_app):
+    with mail_app.app_context():
+        message = outbox.Message("hub@example.org", ("ada@example.org",), "Hi", "Hello")
+        outbox.record(message, retryable=True, hold="rb2")
+        outbox.record(message, retryable=True, hold="rb2")
+
+    page = boss.get(OUTBOX_URL).get_data(as_text=True)
+
+    assert "2 held." in page
+    assert "<code>rb2</code>" in page
+    assert "<code>splent feature:mail release --tag rb2</code>" in page
+
+
 def test_an_empty_outbox_says_so(boss):
     page = boss.get(OUTBOX_URL).get_data(as_text=True)
     assert "No mail has failed." in page

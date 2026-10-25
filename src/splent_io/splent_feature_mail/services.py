@@ -117,7 +117,9 @@ class MailService:
     # service_proxy("MailService").
     html_from_text = staticmethod(html_from_text)
 
-    def send(self, to, subject, body, reply_to=None, *, html=None, sensitive=None):
+    def send(
+        self, to, subject, body, reply_to=None, *, html=None, sensitive=None, hold=None
+    ):
         """Send an email with a plain-text body and, optionally, an HTML one.
         Returns True when the mail went or is on its way, False when it
         could not go.
@@ -139,6 +141,12 @@ class MailService:
                 that opens something). None, the default, takes any link to
                 carry one, False says none does, and True withholds the
                 whole body, links or not.
+            hold: the tag of a batch to hold the mail with: it is kept,
+                whole, and sent once the batch is released (``splent
+                feature:mail release --tag <hold>``), never before. Only a
+                mail whose links carry no secret can wait, since it is sent
+                from the outbox; ValueError for any other, and for a tag
+                that is not 1 to 64 letters, digits, ".", "_" or "-".
 
         What is kept, and how it goes, follows from ``sensitive``:
 
@@ -154,7 +162,8 @@ class MailService:
           one, which the reset and confirmation pages offer.
 
         A database the outbox migration has not reached yet keeps nothing:
-        the mail is sent at once, as before, and the log says so.
+        the mail is sent at once, as before, and the log says so. A mail to
+        be held is not sent then: False, and the log says so.
         """
         recipients = tuple([to] if isinstance(to, str) else list(to or ()))
         recipients = tuple(r for r in recipients if r)
@@ -179,6 +188,8 @@ class MailService:
         secret = sensitive is True or (
             sensitive is None and bool(links(body) or links(html, html=True))
         )
+        if hold is not None:
+            return self._hold(message, outbox.check_tag(hold), secret)
         if not secret:
             mail_id = outbox.record(message, retryable=True)
             if mail_id is None:
@@ -202,6 +213,22 @@ class MailService:
         if mail_id is None:
             return self._send_now(message)
         return outbox.attempt(mail_id, message) == outbox.SENT
+
+    def _hold(self, message, tag: str, secret: bool) -> bool:
+        """Keep ``message`` whole under ``tag``, for its release."""
+        if secret:
+            raise ValueError(
+                "A held mail is sent from the outbox, which keeps no link that "
+                "may carry a token: pass sensitive=False if none does."
+            )
+        if outbox.record(message, retryable=True, hold=tag) is None:
+            logger.warning(
+                "mail: a mail to %s held as %s was not kept; run db:upgrade",
+                ", ".join(message.recipients),
+                tag,
+            )
+            return False
+        return True
 
     def _send_now(self, message) -> bool:
         """Send without the outbox, the way send() did before it."""

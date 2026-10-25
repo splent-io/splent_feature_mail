@@ -9,6 +9,7 @@ Usage::
     splent feature:mail test someone@example.com
     splent feature:mail retry
     splent feature:mail purge
+    splent feature:mail release --tag rb2
 
 They run inside the active product's Flask app context, so they reach the
 product's settings and database directly.
@@ -105,4 +106,52 @@ def purge():
     click.secho(f"  Removed {removed} mail(s) older than {days} days.", fg="green")
 
 
-cli_commands = [test, retry, purge]
+@click.command("release")
+@click.option("--tag", help="The batch to release, the tag its mails were held under.")
+@click.option(
+    "--dry-run", is_flag=True, help="Say how many it would send, and send nothing."
+)
+def release(tag, dry_run):
+    """Send the mails held under a tag.
+
+    A held mail waits, whole, until its batch is released: the mails a
+    migration holds until it can no longer be rolled back, say. This
+    queues every mail held under --tag and tries each once, here, whatever
+    TASKS_MODE says; one that fails is tried again later, as any other.
+    Without --tag it lists the batches held and how many each holds.
+    """
+    if not tag:
+        batches = outbox.held()
+        if not batches:
+            click.echo("  No mail is held.")
+            return
+        for name, number in batches.items():
+            click.echo(f"  {name}: {number} mail(s) held")
+        click.echo("  Release one with --tag <tag>.")
+        return
+    try:
+        outbox.check_tag(tag)
+    except ValueError as error:
+        raise click.BadParameter(str(error), param_hint="--tag")
+    if dry_run:
+        number = outbox.held().get(tag, 0)
+        click.echo(f"  {number} mail(s) held under {tag} would be sent.")
+        return
+    released = outbox.release(tag)
+    if not released:
+        click.echo(f"  No mail is held under {tag}.")
+        return
+    results = {}
+    for mail_id in released:
+        outcome = outbox.attempt(mail_id)
+        results[outcome] = results.get(outcome, 0) + 1
+    sent = results.get(outbox.SENT, 0)
+    click.secho(
+        f"  Released {len(released)} mail(s) held under {tag}: {sent} sent, "
+        f"{results.get(outbox.RETRY, 0)} waiting for another attempt, "
+        f"{results.get(FAILED, 0)} failed.",
+        fg="green" if sent == len(released) else "yellow",
+    )
+
+
+cli_commands = [test, retry, purge, release]
