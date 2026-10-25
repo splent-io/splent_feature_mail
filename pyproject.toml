@@ -11,9 +11,6 @@ license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 
 dependencies = [
-    # The outbox sends through the framework's task runner, which came in
-    # 1.21.0, and the MAIL_* settings are typed at the start by the schema
-    # below, which a framework older than 1.22.0 ignores.
     "splent_framework>=1.22.0",
 ]
 
@@ -28,13 +25,6 @@ exclude = ["*.tests", "*.tests.*"]
 [tool.splent]
 cli_version = "1.11.0"
 
-# ── Feature Contract (auto-generated) ────────────────────────────────────────
-# Run `splent feature:contract --write` to refresh it from the source.
-# A refresh keeps description, category, tags, env,
-# requires.features_manual (dependencies invisible to static analysis),
-# requires.features_optional (what the scan infers is added to it)
-# and provides.routes_manual (routes built from configuration at
-# registration time, which have no literal path to find in source).
 [tool.splent.contract]
 description = "Transactional email delivery via SMTP (MailService for other features)"
 archetype = "full"
@@ -69,9 +59,6 @@ models    = ["MailOutbox"]
 hooks     = []
 routes    = true
 
-# ── Configuration ─────────────────────────────────────────────────────────
-# Where mail goes. The defaults point at the mailhog container a dev product
-# runs, so nothing leaves the machine until a product says otherwise.
 [tool.splent.config]
 # The SMTP server. In development splent_feature_mailhog points it at its
 # container.
@@ -105,13 +92,6 @@ MAIL_TIMEOUT = 10
 # splent feature:mail purge deletes it. The ones still on their way stay.
 MAIL_OUTBOX_KEEP_DAYS = 30
 
-# ── Parameters ────────────────────────────────────────────────────────────
-# The type and limits of each key above, which product:validate checks a
-# product's value against and the framework (1.22.0 and later) resolves at
-# boot: default < product < environment, a value of the wrong type or out of
-# range stopping the start instead of falling back to the default. Then
-# transport.check_settings refuses the combinations no product means. All
-# are the deployment's to decide, in its .env.
 [tool.splent.config_schema]
 MAIL_HOST = { type = "str", bind = "deploy", help = "The SMTP server mail goes through." }
 MAIL_PORT = { type = "int", min = 1, max = 65535, bind = "deploy", help = "Its port: 587 with STARTTLS, 465 with TLS from the start." }
