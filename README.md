@@ -30,7 +30,7 @@ mail.send(
 )
 ```
 
-`send(to, subject, body, reply_to=None, *, html=None, sensitive=None)`
+`send(to, subject, body, reply_to=None, *, html=None, sensitive=None, hold=None)`
 returns True when the mail went or is on its way, False when it could not
 go. It raises nothing for a transport error, which is logged, recorded and
 shown on `/admin/mail`. It raises `ValueError` for a header with a line
@@ -47,6 +47,8 @@ break and for an HTML part whose links are not the text's.
   that opens something. None, the default, takes any link to carry one;
   False says none does; True withholds the whole body, link or not (a
   one-time code).
+- `hold` is a tag that keeps the mail waiting until it is released (see
+  [Held mails](#held-mails)).
 
 ## The outbox
 
@@ -59,9 +61,10 @@ caller did next when `send` talked to the server itself.
 | State | Means |
 |---|---|
 | `queued` | Waiting for an attempt, the first or a retry |
-| `sending` | An attempt is under way |
+| `sending` | An attempt is under way, claimed in one `UPDATE` |
 | `sent` | The server took it |
 | `failed` | Nothing more is tried: its attempts ran out, the server refused it for good (a 5xx answer, every recipient refused, no STARTTLS), or it carried a link and its one attempt failed |
+| `held` | Waiting for `splent feature:mail release` (1.6.0 and later) |
 
 A row keeps the recipients, the sender, the subject, both parts,
 `retryable`, the `attempts` of its current round, `last_error` (the
@@ -172,18 +175,18 @@ Both exit with 0 when there is nothing to do.
 
 ## Configuration
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `MAIL_HOST` | `localhost` | The SMTP server. splent_feature_mailhog points it at its container in development |
-| `MAIL_PORT` | 1025 | 587 with `MAIL_USE_TLS`, 465 with `MAIL_USE_SSL` |
-| `MAIL_USE_TLS` | false | STARTTLS on a plain connection |
-| `MAIL_USE_SSL` | false | TLS from the first byte. Not with `MAIL_USE_TLS` |
-| `MAIL_TLS_VERIFY` | true | Whether either TLS checks the server's certificate and name |
-| `MAIL_USERNAME` | empty | The account the app signs in with. Empty sends without signing in |
-| `MAIL_PASSWORD` | empty | Its password, a secret: only in the deployment's `.env` |
-| `MAIL_FROM` | `no-reply@localhost` | The sender. The admin panel's Sender setting wins when filled in |
-| `MAIL_TIMEOUT` | 10 | Seconds each exchange with the server may take |
-| `MAIL_OUTBOX_KEEP_DAYS` | 30 | Days a mail sent or given up on stays in the outbox |
+| Variable | Type | Default | Meaning |
+|---|---|---|---|
+| `MAIL_HOST` | str | `localhost` | The SMTP server. splent_feature_mailhog points it at its container in development |
+| `MAIL_PORT` | int, `1` to `65535` | 1025 | 587 with `MAIL_USE_TLS`, 465 with `MAIL_USE_SSL` |
+| `MAIL_USE_TLS` | bool | false | STARTTLS on a plain connection |
+| `MAIL_USE_SSL` | bool | false | TLS from the first byte. Not with `MAIL_USE_TLS` |
+| `MAIL_TLS_VERIFY` | bool | true | Whether either TLS checks the server's certificate and name |
+| `MAIL_USERNAME` | str | empty | The account the app signs in with. Empty sends without signing in |
+| `MAIL_PASSWORD` | secret | empty | Its password, a secret: only in the deployment's `.env` |
+| `MAIL_FROM` | str, matches `.+@.+` | `no-reply@localhost` | The sender. The admin panel's Sender setting wins when filled in |
+| `MAIL_TIMEOUT` | int, `1` to `300` | 10 | Seconds each exchange with the server may take |
+| `MAIL_OUTBOX_KEEP_DAYS` | int, at least `1` | 30 | Days a mail sent or given up on stays in the outbox |
 
 `[tool.splent.config_schema]` types each one, all bound to the deployment,
 and splent_framework 1.22 resolves them when the app starts: a port that is
@@ -214,6 +217,13 @@ splent_feature_mailhog sets (`MAIL_HOST`, `MAIL_PORT`, no TLS, no login).
 splent feature:add splent_feature_mail
 splent db:upgrade
 ```
+
+It requires no other feature; with settings, the panel's Sender setting
+fills `MAIL_FROM`. In the OpenHubs line it is an optional feature of
+`plataforma`, which reset, confirmemail and mailhog require, and so do the
+`email` backend and the `email` alert channel of observability
+(`errors_email => mail`, `alerts_email => mail`): they all send through
+`MailService`.
 
 ## Develop
 
