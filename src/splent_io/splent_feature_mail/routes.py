@@ -7,9 +7,11 @@ from here: the screen says so, and whoever waited for it asks for a new
 link.
 """
 
-from flask import abort, current_app, flash, redirect, render_template, url_for
+from flask import abort, flash, redirect, render_template, url_for
 from flask_babel import gettext as _
 from splent_framework.decorators.decorators import role_required
+from splent_framework.roles import ADMIN_ROLES
+from splent_framework.urls import has_endpoint
 
 from splent_io.splent_feature_mail import mail_bp, outbox
 from splent_io.splent_feature_mail.forms import OutboxActionForm
@@ -21,20 +23,13 @@ from splent_io.splent_feature_mail.models import (
     MailOutbox,
 )
 
-#: Who may see the outbox. Its rows hold addresses and the mails without a
-#: link, so the same administrators as the accounts screen.
-ADMIN_ROLES = ("admin",)
 
 #: Rows each list shows, newest first.
 SHOWN = 100
 
 
 def _panel_url():
-    return (
-        url_for("admin.dashboard")
-        if "admin.dashboard" in current_app.view_functions
-        else None
-    )
+    return url_for("admin.dashboard") if has_endpoint("admin.dashboard") else None
 
 
 @mail_bp.route("/admin/mail", methods=["GET"])
