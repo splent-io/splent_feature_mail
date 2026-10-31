@@ -27,7 +27,7 @@
         <tbody>
             {% for mail in mails %}
             <tr>
-                <td class="text-muted small text-nowrap">{{ mail.created_at.strftime('%Y-%m-%d %H:%M') if mail.created_at else '' }}</td>
+                <td class="text-muted small text-nowrap">{{ mail.created_at | time_tag(with_time=True) }}</td>
                 <td>{{ mail.recipients }}</td>
                 <td>{{ mail.subject }}
                     {% if not mail.retryable %}<div><span class="badge bg-secondary" title="{{ _('Its links were not kept, so it cannot be sent again. Whoever waited for it asks for a new link.') }}">{{ _('Carried a link') }}</span></div>{% endif %}
