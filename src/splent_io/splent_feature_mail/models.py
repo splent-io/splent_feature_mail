@@ -66,6 +66,9 @@ class MailOutbox(db.Model):
     stays once it is released, saying which batch it came in.
     """
 
+    # Kept by the feature itself: not in the admin panel's generic screens.
+    __admin_internal__ = True
+
     __tablename__ = "mail_outbox"
     __table_args__ = (
         db.Index("ix_mail_outbox_state_created", "state", "created_at"),
