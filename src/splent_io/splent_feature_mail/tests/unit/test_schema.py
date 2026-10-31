@@ -1,4 +1,4 @@
-"""[tool.splent.config_schema] says what config.py says, and types MAIL_*.
+"""[tool.splent.config_schema] declares and types every MAIL_* setting.
 
 The schema is what product:validate checks a product's value against and
 what the framework resolves at boot, so a port that is not a number or a
@@ -15,6 +15,7 @@ from flask import Flask
 from splent_io.splent_feature_mail.config import inject_config
 
 schema = pytest.importorskip("splent_framework.params.schema")
+runtime = pytest.importorskip("splent_framework.params.runtime")
 
 PYPROJECT = Path(__file__).resolve().parents[5] / "pyproject.toml"
 
@@ -44,11 +45,19 @@ def test_the_deployment_decides_them_all(declared):
     assert {p.bind for p in declared.params.values()} == {"deploy"}
 
 
-def test_the_defaults_are_the_ones_inject_config_keeps(declared, monkeypatch):
+def test_the_framework_resolves_the_defaults(declared, monkeypatch):
+    """config.py reads nothing: every key reaches app.config through the
+    framework, typed."""
     for key in declared.params:
         monkeypatch.delenv(key, raising=False)
     app = Flask(__name__)
+    registry = runtime.ParamRegistry()
+    registry.add(declared)
+    app.extensions[runtime.PARAMS_KEY] = registry
+
     inject_config(app)
+    runtime.resolve_feature(app, "splent_io.splent_feature_mail")
+
     for key, param in declared.params.items():
         assert param.default == app.config[key], key
 
