@@ -108,4 +108,4 @@ MAIL_PASSWORD = { type = "secret", help = "The password of MAIL_USERNAME on the 
 MAIL_FROM = { type = "str", pattern = ".+@.+", bind = "deploy", help = "The address a recipient sees and may reply to." }
 MAIL_TIMEOUT = { type = "int", min = 1, max = 300, bind = "deploy", help = "Seconds each exchange with the server may take." }
 MAIL_OUTBOX_KEEP_DAYS = { type = "int", min = 1, bind = "deploy", help = "Days a mail sent or given up on stays in the outbox." }
-MAIL_LAYOUT = { type = "enum", choices = ["", "branded"], help = "Empty sends a text mail alone; branded adds an HTML part in the site's colours." }
+MAIL_LAYOUT = { type = "enum", choices = ["", "branded"], bind = "derivation", help = "Empty sends a text mail alone; branded adds an HTML part in the site's colours." }

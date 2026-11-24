@@ -41,8 +41,12 @@ def test_every_setting_is_declared(declared, data):
     assert set(declared.params) == set(data["tool"]["splent"]["config"])
 
 
-def test_the_deployment_decides_them_all(declared):
-    assert {p.bind for p in declared.params.values()} == {"deploy"}
+def test_the_deployment_decides_how_mail_goes_the_product_how_it_looks(declared):
+    """The server, its account and the outbox are the deployment's; how a
+    mail looks is the product's, and travels with its image."""
+    binds = {name: p.bind for name, p in declared.params.items()}
+    assert binds.pop("MAIL_LAYOUT") == "derivation"
+    assert set(binds.values()) == {"deploy"}
 
 
 def test_the_framework_resolves_the_defaults(declared, monkeypatch):
