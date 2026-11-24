@@ -43,12 +43,44 @@ break and for an HTML part whose links are not the text's.
   differ and never quoting one. `html_from_text(body)` (also
   `MailService.html_from_text`) builds one from the text, escaped, with its
   paragraphs and its links, for a caller that has no HTML template yet.
+  Without one, a product with `MAIL_LAYOUT=branded` gets one built from the
+  text in its colours (see [The branded layout](#the-branded-layout)).
 - `sensitive` says whether a link in the mail carries a secret, a token
   that opens something. None, the default, takes any link to carry one;
   False says none does; True withholds the whole body, link or not (a
   one-time code).
 - `hold` is a tag that keeps the mail waiting until it is released (see
   [Held mails](#held-mails)).
+
+## The branded layout
+
+A product sets `MAIL_LAYOUT=branded` to give every mail its features write
+as text alone an HTML part in the site's colours, without changing those
+features. The text part is sent as it was written; the HTML part is built
+from it (`layout.py`):
+
+- a band with the site's name (`SITE_NAME`) in its primary colour
+  (`"primary"` in `THEME_TOKENS`, when it is a hex colour; `#0d6efd`
+  otherwise);
+- the paragraphs of the text, blank lines between them, single line breaks
+  kept, every link a link;
+- a line that is a label and a link and nothing else, `Go in:
+  https://...`, as a button with the label, and the address below it for a
+  client that shows no button;
+- a paragraph whose lines are all `Label: value` as a two-column table;
+- a log or a traceback (indented lines) in a fixed font;
+- the site's name and address at the foot.
+
+Everything from the text is escaped. The markup is the kind mail clients
+render (tables, inline styles, 600 pixels wide at most, no image, font or
+script from elsewhere), with a stylesheet for the clients that follow the
+reader's dark mode. The foot names the address without a scheme, so the
+HTML part carries exactly the text's links, as `send` requires; a part
+that could not be built, or would not, is left out and the text goes alone.
+A mail whose sender passes `html` keeps it. What the outbox keeps follows
+`sensitive` as for any mail: links cut, or no body at all.
+
+Empty, the default, sends text alone, as before.
 
 ## The outbox
 
@@ -187,8 +219,10 @@ Both exit with 0 when there is nothing to do.
 | `MAIL_FROM` | str, matches `.+@.+` | `no-reply@localhost` | The sender. The admin panel's Sender setting wins when filled in |
 | `MAIL_TIMEOUT` | int, `1` to `300` | 10 | Seconds each exchange with the server may take |
 | `MAIL_OUTBOX_KEEP_DAYS` | int, at least `1` | 30 | Days a mail sent or given up on stays in the outbox |
+| `MAIL_LAYOUT` | enum: empty, `branded` | empty | `branded` adds an HTML part in the site's colours to a mail written as text alone |
 
-`[tool.splent.config_schema]` types each one, all bound to the deployment,
+`[tool.splent.config_schema]` types each one, all but `MAIL_LAYOUT` (the
+product's choice) bound to the deployment,
 and splent_framework 1.22 resolves them when the app starts: a port that is
 not a number, a sender without an `@` or a password in the product's
 `pyproject.toml` stops the start, naming the key. Then the feature refuses

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-25 01:37+0000\n"
+"POT-Creation-Date: 2026-11-24 14:37+0000\n"
 "PO-Revision-Date: 2026-10-24 06:25+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: es\n"
@@ -25,33 +25,42 @@ msgstr ""
 msgid "Mail"
 msgstr "Correo"
 
-#: src/splent_io/splent_feature_mail/routes.py:72
+#: src/splent_io/splent_feature_mail/layout.py:261
+#, python-format
+msgid "Sent by %(site)s"
+msgstr "Enviado por %(site)s"
+
+#: src/splent_io/splent_feature_mail/layout.py:262
+msgid "If the button does not work, open this address:"
+msgstr "Si el botón no funciona, abre esta dirección:"
+
+#: src/splent_io/splent_feature_mail/routes.py:67
 msgid "The request could not be verified. Try again."
 msgstr "No se ha podido verificar la petición. Inténtalo de nuevo."
 
-#: src/splent_io/splent_feature_mail/routes.py:88
+#: src/splent_io/splent_feature_mail/routes.py:83
 #, python-format
 msgid "The mail to %(to)s is on its way again."
 msgstr "El correo para %(to)s vuelve a estar en camino."
 
-#: src/splent_io/splent_feature_mail/routes.py:94
+#: src/splent_io/splent_feature_mail/routes.py:89
 msgid ""
 "This mail carried a link, which is not kept, so it cannot be sent again. "
 "Whoever waited for it asks for a new one."
 msgstr ""
-"Este correo llevaba un enlace, que no se guarda, así que no puede volver "
-"a enviarse. Quien lo esperaba pide uno nuevo."
+"Este correo llevaba un enlace, que no se guarda, así que no puede volver a "
+"enviarse. Quien lo esperaba pide uno nuevo."
 
-#: src/splent_io/splent_feature_mail/routes.py:100
+#: src/splent_io/splent_feature_mail/routes.py:95
 msgid "This mail is not one that failed any more."
 msgstr "Este correo ya no es uno de los que fallaron."
 
-#: src/splent_io/splent_feature_mail/routes.py:113
+#: src/splent_io/splent_feature_mail/routes.py:108
 #, python-format
 msgid "The mail to %(to)s was discarded."
 msgstr "Se ha descartado el correo para %(to)s."
 
-#: src/splent_io/splent_feature_mail/routes.py:115
+#: src/splent_io/splent_feature_mail/routes.py:110
 msgid "This mail is on its way, so it was not discarded."
 msgstr "Este correo está en camino, así que no se ha descartado."
 
@@ -86,11 +95,11 @@ msgstr "Acciones"
 
 #: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:33
 msgid ""
-"Its links were not kept, so it cannot be sent again. Whoever waited for "
-"it asks for a new link."
+"Its links were not kept, so it cannot be sent again. Whoever waited for it "
+"asks for a new link."
 msgstr ""
-"Sus enlaces no se guardaron, así que no puede volver a enviarse. Quien lo"
-" esperaba pide un enlace nuevo."
+"Sus enlaces no se guardaron, así que no puede volver a enviarse. Quien lo "
+"esperaba pide un enlace nuevo."
 
 #: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:33
 msgid "Carried a link"
@@ -106,11 +115,11 @@ msgstr "Descartar"
 
 #: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:63
 msgid ""
-"Every mail the site sends goes through the outbox. Here are the ones that"
-" failed and the ones waiting for another attempt."
+"Every mail the site sends goes through the outbox. Here are the ones that "
+"failed and the ones waiting for another attempt."
 msgstr ""
-"Todo correo que envía el sitio pasa por la bandeja de salida. Aquí están "
-"los que fallaron y los que esperan otro intento."
+"Todo correo que envía el sitio pasa por la bandeja de salida. Aquí están los"
+" que fallaron y los que esperan otro intento."
 
 #: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:64
 #, python-format
@@ -172,8 +181,8 @@ msgid ""
 "Tried and not sent yet. Each one is tried up to %(attempts)s times, over "
 "about half an hour."
 msgstr ""
-"Intentados y aún sin enviar. Cada uno se intenta hasta %(attempts)s "
-"veces, durante una media hora."
+"Intentados y aún sin enviar. Cada uno se intenta hasta %(attempts)s veces, "
+"durante una media hora."
 
 #: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:116
 msgid "No mail is waiting for another attempt."

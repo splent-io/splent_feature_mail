@@ -10,6 +10,9 @@ right after inject_config: the default, the product's [tool.splent.config],
 then the environment. A value of the wrong type (a port that is not a
 number) stops the start there, naming the key. transport.check_settings
 then refuses the combinations no product means, when the feature starts.
+
+MAIL_LAYOUT is how a mail written as text alone looks: empty sends the text
+alone, ``branded`` adds an HTML part in the site's colours (layout.py).
 """
 
 

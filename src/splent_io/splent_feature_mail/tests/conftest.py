@@ -82,6 +82,9 @@ def mail_app(test_app, monkeypatch):
         "MAIL_PASSWORD": "",
         "MAIL_FROM": "hub@example.org",
         "MAIL_TIMEOUT": 10,
+        # Text alone, whatever the product chose: the tests of the layout
+        # turn it on themselves.
+        "MAIL_LAYOUT": "",
     }.items():
         monkeypatch.setitem(test_app.config, key, value)
     return test_app

@@ -29,7 +29,7 @@ from urllib.parse import urlsplit
 from flask import current_app
 
 from splent_framework.services.service_locator import service_proxy
-from splent_io.splent_feature_mail import outbox, transport
+from splent_io.splent_feature_mail import layout, outbox, transport
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +38,8 @@ SMTP_TIMEOUT = transport.DEFAULT_TIMEOUT
 
 # A link, as it appears in a text part or in an HTML one (an href, or the
 # address written out). What closes a sentence is not part of it.
-_LINK = re.compile(r"https?://[^\s<>\"']+")
-_TRAILING = ".,;:!?)]}"
+_LINK = layout.LINK
+_TRAILING = layout.TRAILING
 
 #: What a link becomes in a mail kept without its tokens.
 LINK_REMOVED = "[link removed]"
@@ -81,15 +81,9 @@ def html_from_text(text: str) -> str:
     as ``html``, and every link is in both parts by construction."""
     paragraphs = []
     for block in re.split(r"\n\s*\n", (text or "").strip()):
-        pieces, done = [], 0
-        for match in _LINK.finditer(block):
-            link = match.group(0).rstrip(_TRAILING)
-            pieces.append(html_lib.escape(block[done : match.start()]))
-            shown = html_lib.escape(link)
-            pieces.append(f'<a href="{shown}">{shown}</a>')
-            done = match.start() + len(link)
-        pieces.append(html_lib.escape(block[done:]))
-        paragraphs.append("<p>" + "".join(pieces).replace("\n", "<br>\n") + "</p>")
+        paragraphs.append(
+            "<p>" + layout.linkify(block).replace("\n", "<br>\n") + "</p>"
+        )
     return (
         '<!doctype html>\n<html><body style="font-family: sans-serif; '
         'line-height: 1.5">\n' + "\n".join(paragraphs) + "\n</body></html>\n"
@@ -136,7 +130,9 @@ class MailService:
             reply_to: optional Reply-To address.
             html: optional HTML part. It carries the same links as ``body``,
                 so a reader whose mail client shows only one of the parts
-                can follow every link; see html_from_text.
+                can follow every link; see html_from_text. Without one, a
+                product with MAIL_LAYOUT ``branded`` gets one built from
+                ``body`` in its colours (layout.py); the text is the same.
             sensitive: whether a link in the mail carries a secret (a token
                 that opens something). None, the default, takes any link to
                 carry one, False says none does, and True withholds the
@@ -172,6 +168,8 @@ class MailService:
             return False
         if html is not None:
             _same_links(body, html)
+        elif layout.enabled():
+            html = _branded(subject, body)
 
         message = outbox.Message(
             sender=self.from_address(),
@@ -266,6 +264,21 @@ def queue(mail_id: int) -> bool:
         )
         outbox.attempt(mail_id)
     return True
+
+
+def _branded(subject: str, body: str) -> str | None:
+    """The branded HTML part for ``body``, or None (the text goes alone)
+    when it cannot be built or would not carry the text's links: the
+    layout never stops a mail its sender wrote right."""
+    try:
+        built = layout.render(subject, body)
+        _same_links(body, built)
+        return built
+    except Exception:
+        logger.exception(
+            "mail: the branded HTML part was left out; the text goes alone"
+        )
+        return None
 
 
 def _same_links(text: str, html: str) -> None:

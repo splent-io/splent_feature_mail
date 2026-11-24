@@ -49,7 +49,7 @@ test = { usage = "EMAIL", help = "Send a test mail to EMAIL now, and say what th
 [tool.splent.contract.requires]
 features = []
 features_optional = ["settings"]
-env_vars = ["MAIL_FROM", "MAIL_HOST", "MAIL_OUTBOX_KEEP_DAYS", "MAIL_PASSWORD", "MAIL_PORT", "MAIL_TIMEOUT", "MAIL_TLS_VERIFY", "MAIL_USERNAME", "MAIL_USE_SSL", "MAIL_USE_TLS"]
+env_vars = ["MAIL_FROM", "MAIL_HOST", "MAIL_LAYOUT", "MAIL_OUTBOX_KEEP_DAYS", "MAIL_PASSWORD", "MAIL_PORT", "MAIL_TIMEOUT", "MAIL_TLS_VERIFY", "MAIL_USERNAME", "MAIL_USE_SSL", "MAIL_USE_TLS"]
 signals  = []
 
 [tool.splent.contract.extensible]
@@ -91,6 +91,11 @@ MAIL_TIMEOUT = 10
 # Days a mail that was sent, or given up on, stays in the outbox before
 # splent feature:mail purge deletes it. The ones still on their way stay.
 MAIL_OUTBOX_KEEP_DAYS = 30
+# How a mail its sender wrote as text alone looks. Empty sends the text
+# alone. "branded" adds an HTML part built from it: the site's name
+# (SITE_NAME) on a band of its primary colour (THEME_TOKENS), its links as
+# buttons, its fields as a table; the text part stays as it was.
+MAIL_LAYOUT = ""
 
 [tool.splent.config_schema]
 MAIL_HOST = { type = "str", bind = "deploy", help = "The SMTP server mail goes through." }
@@ -103,3 +108,4 @@ MAIL_PASSWORD = { type = "secret", help = "The password of MAIL_USERNAME on the 
 MAIL_FROM = { type = "str", pattern = ".+@.+", bind = "deploy", help = "The address a recipient sees and may reply to." }
 MAIL_TIMEOUT = { type = "int", min = 1, max = 300, bind = "deploy", help = "Seconds each exchange with the server may take." }
 MAIL_OUTBOX_KEEP_DAYS = { type = "int", min = 1, bind = "deploy", help = "Days a mail sent or given up on stays in the outbox." }
+MAIL_LAYOUT = { type = "enum", choices = ["", "branded"], help = "Empty sends a text mail alone; branded adds an HTML part in the site's colours." }

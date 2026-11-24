@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-25 01:37+0000\n"
+"POT-Creation-Date: 2026-11-24 14:37+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -24,31 +24,40 @@ msgstr ""
 msgid "Mail"
 msgstr ""
 
-#: src/splent_io/splent_feature_mail/routes.py:72
+#: src/splent_io/splent_feature_mail/layout.py:261
+#, python-format
+msgid "Sent by %(site)s"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/layout.py:262
+msgid "If the button does not work, open this address:"
+msgstr ""
+
+#: src/splent_io/splent_feature_mail/routes.py:67
 msgid "The request could not be verified. Try again."
 msgstr ""
 
-#: src/splent_io/splent_feature_mail/routes.py:88
+#: src/splent_io/splent_feature_mail/routes.py:83
 #, python-format
 msgid "The mail to %(to)s is on its way again."
 msgstr ""
 
-#: src/splent_io/splent_feature_mail/routes.py:94
+#: src/splent_io/splent_feature_mail/routes.py:89
 msgid ""
 "This mail carried a link, which is not kept, so it cannot be sent again. "
 "Whoever waited for it asks for a new one."
 msgstr ""
 
-#: src/splent_io/splent_feature_mail/routes.py:100
+#: src/splent_io/splent_feature_mail/routes.py:95
 msgid "This mail is not one that failed any more."
 msgstr ""
 
-#: src/splent_io/splent_feature_mail/routes.py:113
+#: src/splent_io/splent_feature_mail/routes.py:108
 #, python-format
 msgid "The mail to %(to)s was discarded."
 msgstr ""
 
-#: src/splent_io/splent_feature_mail/routes.py:115
+#: src/splent_io/splent_feature_mail/routes.py:110
 msgid "This mail is on its way, so it was not discarded."
 msgstr ""
 
