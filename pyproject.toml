@@ -11,7 +11,7 @@ license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 
 dependencies = [
-    "splent_framework>=1.30.0",
+    "splent_framework>=1.36.0",
 ]
 
 [tool.setuptools]
@@ -109,3 +109,10 @@ MAIL_FROM = { type = "str", pattern = ".+@.+", bind = "deploy", help = "The addr
 MAIL_TIMEOUT = { type = "int", min = 1, max = 300, bind = "deploy", help = "Seconds each exchange with the server may take." }
 MAIL_OUTBOX_KEEP_DAYS = { type = "int", min = 1, bind = "deploy", help = "Days a mail sent or given up on stays in the outbox." }
 MAIL_LAYOUT = { type = "enum", choices = ["", "branded"], bind = "derivation", help = "Empty sends a text mail alone; branded adds an HTML part in the site's colours." }
+
+# The periodic jobs of the feature, run by the product's app (the framework's
+# scheduler). A product moves one, changes its timeout or turns it off in
+# its own [tool.splent.schedule], by the job's id (mail.<job>).
+[tool.splent.schedule]
+retry = { command = "retry", cron = "*/15 * * * *", timeout = 840, help = "Send again what lost its retries." }
+purge = { command = "purge", cron = "20 4 * * *", timeout = 1800, help = "Drop the outbox entries older than MAIL_OUTBOX_KEEP_DAYS." }

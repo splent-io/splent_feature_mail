@@ -195,13 +195,13 @@ as any other. `--dry-run` says how many it would send.
 with a text and an HTML part through the outbox, tried once in the command,
 and exits 1 with the server's answer when it did not go.
 
-`retry` and `purge` do not run by themselves. Schedule them on the host, as
-the user the app runs as: the sweep every 15 minutes, the purge once a day.
-
-```
-*/15 * * * * docker exec -u splent <product>_web_deploy splent feature:mail retry
-20 4 * * *   docker exec -u splent <product>_web_deploy splent feature:mail purge
-```
+`retry` and `purge` are the feature's periodic jobs `mail.retry`, every 15
+minutes, and `mail.purge`, daily at 04:20, declared in
+`[tool.splent.schedule]`: the product's app runs them (the framework's
+scheduler, in the production profile), so nothing is set up on the host.
+The product moves one, changes its timeout or turns it off in its own
+`[tool.splent.schedule]`, and `splent schedule:list` shows when each runs
+next and how it last ended.
 
 Both exit with 0 when there is nothing to do.
 
