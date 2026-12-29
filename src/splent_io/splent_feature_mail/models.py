@@ -17,10 +17,9 @@ it was held under, is released (``splent feature:mail release --tag
 <tag>``). Nothing sends a held mail before that, the sweep included.
 """
 
-from datetime import datetime, timezone
-
 from sqlalchemy.dialects import mysql
 
+from splent_framework.dates import utcnow
 from splent_framework.db import db
 
 #: Waiting for an attempt, the first one or a retry.
@@ -45,12 +44,6 @@ HOLD_TAG_LENGTH = 64
 # A body is text the size of a page, and an HTML one with its styles can
 # pass the 64 KB of a MariaDB TEXT.
 BodyType = db.Text().with_variant(mysql.MEDIUMTEXT(), "mysql", "mariadb")
-
-
-def utcnow() -> datetime:
-    """Now, in UTC, without the zone, the way every DateTime column here
-    stores it."""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class MailOutbox(db.Model):

@@ -70,7 +70,3 @@ def _failed_badge():
         return counts()[FAILED] or None
     except SQLAlchemyError:
         return None
-
-
-def inject_context_vars(app):
-    return {}
