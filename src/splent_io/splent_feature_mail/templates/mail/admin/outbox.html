@@ -75,7 +75,7 @@
     {% endfor %}
 {% endwith %}
 
-<h2 class="h5">{{ _('Failed') }}</h2>
+<h2 class="h5">{{ _('Failed messages') }}</h2>
 {% if failed %}
     <p class="text-muted small">{{ _('Nothing more is tried for these. Send one again once the reason is fixed (the server, MAIL_* in the deployment), or discard it.') }}</p>
     {{ mail_rows(failed, True) }}

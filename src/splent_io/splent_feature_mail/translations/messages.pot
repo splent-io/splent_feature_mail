@@ -125,7 +125,7 @@ msgid "%(held)s held."
 msgstr ""
 
 #: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:78
-msgid "Failed"
+msgid "Failed messages"
 msgstr ""
 
 #: src/splent_io/splent_feature_mail/templates/mail/admin/outbox.html:80
