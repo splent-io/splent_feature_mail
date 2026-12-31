@@ -30,7 +30,6 @@ from datetime import timedelta
 from email.message import EmailMessage
 from email.utils import formataddr, getaddresses
 
-from sqlalchemy import and_, delete, func, insert, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from splent_framework.db import db
@@ -45,6 +44,10 @@ from splent_io.splent_feature_mail.models import (
     SENT,
     MailOutbox,
     utcnow,
+)
+from splent_io.splent_feature_mail.repositories import (
+    OutboxRepository,
+    OutboxScreenRepository,
 )
 
 logger = logging.getLogger(__name__)
@@ -67,7 +70,7 @@ RETRY = "retry"  # failed, and another attempt may follow
 #: "-", so it is typed on a command line as it was written.
 HOLD_TAG = re.compile(rf"[A-Za-z0-9._-]{{1,{HOLD_TAG_LENGTH}}}")
 
-_TABLE = MailOutbox.__table__
+_screen = OutboxScreenRepository()
 
 
 def check_tag(tag: str) -> str:
@@ -129,25 +132,36 @@ def record(stored: Message, *, retryable: bool, hold: str | None = None) -> int 
     by sending at once, as before, unless it was to be held."""
     try:
         with db.engine.begin() as connection:
-            result = connection.execute(
-                insert(_TABLE).values(
-                    recipients=", ".join(stored.recipients),
-                    sender=stored.sender,
-                    reply_to=stored.reply_to,
-                    subject=stored.subject,
-                    body_text=stored.text,
-                    body_html=stored.html,
-                    retryable=retryable,
-                    state=QUEUED if hold is None else HELD,
-                    hold_tag=hold,
-                    attempts=0,
-                    created_at=utcnow(),
-                )
+            return OutboxRepository(connection).add(
+                recipients=", ".join(stored.recipients),
+                sender=stored.sender,
+                reply_to=stored.reply_to,
+                subject=stored.subject,
+                body_text=stored.text,
+                body_html=stored.html,
+                retryable=retryable,
+                state=QUEUED if hold is None else HELD,
+                hold_tag=hold,
+                attempts=0,
+                created_at=utcnow(),
             )
-            return int(result.inserted_primary_key[0])
     except SQLAlchemyError:
         logger.exception("mail: the outbox could not be written")
         return None
+
+
+def latest_failed(limit: int) -> list[MailOutbox]:
+    """The mails that failed, for the screen, newest first."""
+    return _screen.failed(limit)
+
+
+def latest_waiting(limit: int) -> list[MailOutbox]:
+    """The mails waiting for another attempt, for the screen, newest first."""
+    return _screen.waiting_to_retry(limit)
+
+
+def get_or_404(mail_id: int) -> MailOutbox:
+    return _screen.get_or_404(mail_id)
 
 
 def find(mail_id: int):
@@ -155,27 +169,14 @@ def find(mail_id: int):
     its own: a session that has read anything since the row was written
     still sees the database as it was then."""
     with db.engine.connect() as connection:
-        return connection.execute(
-            select(_TABLE).where(_TABLE.c.id == mail_id)
-        ).one_or_none()
+        return OutboxRepository(connection).find(mail_id)
 
 
 def claim(mail_id: int):
     """Take ``mail_id`` from queued to sending and count the attempt. The
     row as it stands then, or None when it was not queued."""
     with db.engine.begin() as connection:
-        won = connection.execute(
-            update(_TABLE)
-            .where(_TABLE.c.id == mail_id, _TABLE.c.state == QUEUED)
-            .values(
-                state=SENDING,
-                attempts=_TABLE.c.attempts + 1,
-                last_attempt_at=utcnow(),
-            )
-        ).rowcount
-        if not won:
-            return None
-        return connection.execute(select(_TABLE).where(_TABLE.c.id == mail_id)).one()
+        return OutboxRepository(connection).claim(mail_id, utcnow())
 
 
 def settle(mail_id: int, state: str, error: str | None = None) -> None:
@@ -184,9 +185,7 @@ def settle(mail_id: int, state: str, error: str | None = None) -> None:
     if state == SENT:
         values["sent_at"] = utcnow()
     with db.engine.begin() as connection:
-        connection.execute(
-            update(_TABLE).where(_TABLE.c.id == mail_id).values(**values)
-        )
+        OutboxRepository(connection).change(mail_id, **values)
 
 
 def attempt(mail_id: int, message: Message | None = None, *, last: bool = False) -> str:
@@ -235,33 +234,15 @@ def due(now=None) -> list[int]:
     Oldest first."""
     now = now or utcnow()
     with db.engine.begin() as connection:
-        connection.execute(
-            update(_TABLE)
-            .where(
-                _TABLE.c.state == SENDING,
-                _TABLE.c.last_attempt_at < now - STUCK_AFTER,
-            )
-            .values(state=QUEUED)
-        )
-        idle = func.coalesce(_TABLE.c.last_attempt_at, _TABLE.c.created_at)
-        rows = connection.execute(
-            select(_TABLE.c.id)
-            .where(_TABLE.c.state == QUEUED, idle < now - SWEEP_AFTER)
-            .order_by(_TABLE.c.created_at, _TABLE.c.id)
-        ).all()
-    return [row.id for row in rows]
+        mails = OutboxRepository(connection)
+        mails.take_back_stuck(now - STUCK_AFTER)
+        return mails.idle_ids(now - SWEEP_AFTER)
 
 
 def held() -> dict[str, int]:
     """How many mails each batch still holds, by tag."""
     with db.engine.connect() as connection:
-        rows = connection.execute(
-            select(_TABLE.c.hold_tag, func.count())
-            .where(_TABLE.c.state == HELD)
-            .group_by(_TABLE.c.hold_tag)
-            .order_by(_TABLE.c.hold_tag)
-        ).all()
-    return {tag: number for tag, number in rows}
+        return OutboxRepository(connection).count_held_by_tag()
 
 
 def release(tag: str) -> list[int]:
@@ -270,19 +251,10 @@ def release(tag: str) -> list[int]:
     swept. A mail released twice is queued once: the second finds it held
     no more."""
     with db.engine.begin() as connection:
-        rows = connection.execute(
-            select(_TABLE.c.id)
-            .where(_TABLE.c.state == HELD, _TABLE.c.hold_tag == tag)
-            .order_by(_TABLE.c.created_at, _TABLE.c.id)
-            .with_for_update()
-        ).all()
-        ids = [row.id for row in rows]
+        mails = OutboxRepository(connection)
+        ids = mails.lock_held_ids(tag)
         if ids:
-            connection.execute(
-                update(_TABLE)
-                .where(_TABLE.c.id.in_(ids), _TABLE.c.state == HELD)
-                .values(state=QUEUED, attempts=0)
-            )
+            mails.queue_held(ids)
     return ids
 
 
@@ -290,63 +262,33 @@ def requeue(mail_id: int) -> bool:
     """A new round for a failed mail that can be sent again: queued, with
     its attempts counted from nothing. False for any other."""
     with db.engine.begin() as connection:
-        return bool(
-            connection.execute(
-                update(_TABLE)
-                .where(
-                    _TABLE.c.id == mail_id,
-                    _TABLE.c.state == FAILED,
-                    _TABLE.c.retryable.is_(True),
-                )
-                .values(state=QUEUED, attempts=0)
-            ).rowcount
-        )
+        return OutboxRepository(connection).queue_failed(mail_id)
 
 
 def requeue_failed() -> list[int]:
     """A new round for every failed mail that can be sent again."""
     with db.engine.begin() as connection:
-        rows = connection.execute(
-            select(_TABLE.c.id).where(
-                _TABLE.c.state == FAILED, _TABLE.c.retryable.is_(True)
-            )
-        ).all()
-    return [row.id for row in rows if requeue(row.id)]
+        ids = OutboxRepository(connection).retryable_failed_ids()
+    return [mail_id for mail_id in ids if requeue(mail_id)]
 
 
 def discard(mail_id: int) -> bool:
     """Forget a mail that is not on its way (failed or sent)."""
     with db.engine.begin() as connection:
-        return bool(
-            connection.execute(
-                delete(_TABLE).where(
-                    _TABLE.c.id == mail_id, _TABLE.c.state.in_((FAILED, SENT))
-                )
-            ).rowcount
-        )
+        return OutboxRepository(connection).delete_settled(mail_id)
 
 
 def purge(keep_days: int, now=None) -> int:
     """Delete the mails sent or failed more than ``keep_days`` ago. The
     ones still on their way stay."""
     before = (now or utcnow()) - timedelta(days=keep_days)
-    sent_long_ago = and_(_TABLE.c.state == SENT, _TABLE.c.sent_at < before)
-    failed_long_ago = and_(
-        _TABLE.c.state == FAILED,
-        func.coalesce(_TABLE.c.last_attempt_at, _TABLE.c.created_at) < before,
-    )
     with db.engine.begin() as connection:
-        return connection.execute(
-            delete(_TABLE).where(or_(sent_long_ago, failed_long_ago))
-        ).rowcount
+        return OutboxRepository(connection).delete_settled_before(before)
 
 
 def counts() -> dict[str, int]:
     """How many mails are in each state."""
-    with db.engine.connect() as connection:
-        rows = connection.execute(
-            select(_TABLE.c.state, func.count()).group_by(_TABLE.c.state)
-        ).all()
     found = {state: 0 for state in (HELD, QUEUED, SENDING, SENT, FAILED)}
-    found.update({state: number for state, number in rows})
+    with db.engine.connect() as connection:
+        found.update(OutboxRepository(connection).count_by_state())
     return found

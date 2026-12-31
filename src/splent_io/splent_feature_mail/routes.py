@@ -7,7 +7,7 @@ from here: the screen says so, and whoever waited for it asks for a new
 link.
 """
 
-from flask import abort, flash, redirect, render_template, url_for
+from flask import flash, redirect, render_template, url_for
 from flask_babel import gettext as _
 from splent_framework.decorators.decorators import role_required
 from splent_framework.roles import ADMIN_ROLES
@@ -16,13 +16,6 @@ from splent_framework.urls import has_endpoint
 from splent_io.splent_feature_mail import mail_bp, outbox
 from splent_io.splent_feature_mail.forms import OutboxActionForm
 from splent_io.splent_feature_mail.services import queue
-from splent_io.splent_feature_mail.models import (
-    FAILED,
-    QUEUED,
-    SENDING,
-    MailOutbox,
-)
-
 
 #: Rows each list shows, newest first.
 SHOWN = 100
@@ -35,24 +28,10 @@ def _panel_url():
 @mail_bp.route("/admin/mail", methods=["GET"])
 @role_required(*ADMIN_ROLES)
 def admin_outbox():
-    failed = (
-        MailOutbox.query.filter_by(state=FAILED)
-        .order_by(MailOutbox.created_at.desc(), MailOutbox.id.desc())
-        .limit(SHOWN)
-        .all()
-    )
-    waiting = (
-        MailOutbox.query.filter(
-            MailOutbox.state.in_((QUEUED, SENDING)), MailOutbox.attempts > 0
-        )
-        .order_by(MailOutbox.created_at.desc(), MailOutbox.id.desc())
-        .limit(SHOWN)
-        .all()
-    )
     return render_template(
         "mail/admin/outbox.html",
-        failed=failed,
-        waiting=waiting,
+        failed=outbox.latest_failed(SHOWN),
+        waiting=outbox.latest_waiting(SHOWN),
         counts=outbox.counts(),
         held=outbox.held(),
         max_attempts=outbox.MAX_ATTEMPTS,
@@ -73,9 +52,7 @@ def _checked_form():
 @role_required(*ADMIN_ROLES)
 def admin_outbox_retry(mail_id):
     """A new round of attempts for a failed mail, in the background."""
-    mail = MailOutbox.query.get(mail_id)
-    if mail is None:
-        abort(404)
+    mail = outbox.get_or_404(mail_id)
     if _checked_form() is not None:
         if outbox.requeue(mail_id):
             queue(mail_id)
@@ -100,9 +77,7 @@ def admin_outbox_retry(mail_id):
 @role_required(*ADMIN_ROLES)
 def admin_outbox_discard(mail_id):
     """Forget a failed mail."""
-    mail = MailOutbox.query.get(mail_id)
-    if mail is None:
-        abort(404)
+    mail = outbox.get_or_404(mail_id)
     if _checked_form() is not None:
         if outbox.discard(mail_id):
             flash(_("The mail to %(to)s was discarded.", to=mail.recipients), "success")
